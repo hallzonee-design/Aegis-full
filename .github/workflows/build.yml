@@ -1,0 +1,41 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o Aegis.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle -p Aegis :app:assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aegis-apk
+          path: Aegis/app/build/outputs/apk/debug/app-debug.apk
+
+  cyd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o Aegis_CYD.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio
+      - run: pio run -d Aegis_CYD
+      - name: merge
+        run: |
+          B=Aegis_CYD/.pio/build/cyd
+          A=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin)
+          python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin -o Aegis_CYD.bin \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $A 0x10000 $B/firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aegis_CYD-bin
+          path: Aegis_CYD.bin
